@@ -1,0 +1,90 @@
+
+trigger:
+- main
+
+pool:
+  name: Default
+
+variables:
+  buildConfiguration: 'Release'
+
+stages:
+
+# ==========================
+# STAGE 1 - BUILD
+# ==========================
+
+- stage: Build
+  displayName: 'Build Stage'
+
+  jobs:
+  - job: BuildJob
+    displayName: 'Build EmployeeAPI'
+
+    steps:
+
+    - task: UseDotNet@2
+      displayName: 'Install .NET SDK'
+      inputs:
+        packageType: 'sdk'
+        version: '10.x'
+
+    - script: dotnet restore EmployeeAPI.csproj
+      displayName: 'Restore Packages'
+
+    - script: dotnet build EmployeeAPI.csproj --configuration $(buildConfiguration) --no-restore
+      displayName: 'Build Project'
+
+    - script: dotnet publish EmployeeAPI.csproj --configuration $(buildConfiguration) --no-build --output $(Build.ArtifactStagingDirectory)/publish
+      displayName: 'Publish Project'
+
+    # Create ZIP Package
+    - task: ArchiveFiles@2
+      displayName: 'Create ZIP Package'
+      inputs:
+        rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/publish'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/EmployeeAPI.zip'
+        replaceExistingArchive: true
+
+    # Publish Artifact
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Artifact'
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)/EmployeeAPI.zip'
+        ArtifactName: 'drop'
+        publishLocation: 'Container'
+
+
+# ==========================
+# STAGE 2 - DEPLOY
+# ==========================
+
+- stage: Deploy
+  displayName: 'Deploy Stage'
+  dependsOn: Build
+
+  jobs:
+  - job: DeployJob
+    displayName: 'Deploy To Azure Web App'
+
+    steps:
+
+    # Download Artifact
+    - task: DownloadBuildArtifacts@1
+      displayName: 'Download Artifact'
+      inputs:
+        buildType: 'current'
+        downloadType: 'single'
+        artifactName: 'drop'
+        downloadPath: '$(System.ArtifactsDirectory)'
+
+    # Deploy to Azure
+    - task: AzureWebApp@1
+      displayName: 'Deploy To Azure'
+      inputs:
+        azureSubscription: 'EmployeeManagementConnection'
+        appType: 'webApp'
+        appName: 'RshabhApp'
+        package: '$(System.ArtifactsDirectory)/drop/EmployeeAPI.zip'
