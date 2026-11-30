@@ -2,7 +2,7 @@ trigger:
 - main
 
 pool:
-  name: RISHABHBOOK
+  name: Default
 
 variables:
   buildConfiguration: 'Release'
@@ -55,5 +55,5 @@ stages:
       inputs:
         azureSubscription: 'EmployeeManagementConnection'
         appType: 'webApp'
-        appName: 'RishabhWebApp'
+        appName: 'RishabhApp'
         package: '$(System.ArtifactsDirectory)/drop'
